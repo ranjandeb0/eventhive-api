@@ -1,5 +1,8 @@
 import app from "./app";
-import config from "./config";
+import { initDB } from "./config/db";
+import config from "./config/env";
+
+initDB();
 
 app.listen(config.port, () => {
     console.log("Server initiated")
