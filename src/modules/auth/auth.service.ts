@@ -3,6 +3,7 @@ import config from "../../config/env";
 import type { IUser } from "./auth.interface";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
+import type { JWTPayload } from '../../types/index';
 
 const createUserIntoDB = async (payload: IUser) => {
     const hashedPassword = await bcrypt.hash(payload.password, 10);
@@ -14,7 +15,7 @@ const createUserIntoDB = async (payload: IUser) => {
     ;`, [payload.name, payload.email, hashedPassword, payload.role]);
 
     delete result.rows[0].password;
-    return result;
+    return result.rows[0];
 }
 
 const loginUserUsingDB = async (payload: {email: string, password: string}) => {
@@ -32,13 +33,15 @@ const loginUserUsingDB = async (payload: {email: string, password: string}) => {
     if(!match)
         throw new Error("Invalid email or password", {cause: {statusCode: 401, field: 'password'}});
     
-    const token = jwt.sign({ id: user.id, role: user.role }, config.jwt_secret, {expiresIn: config.jwt_expires_in});
+    const jwtpayload : JWTPayload = { id: user.id, role: user.role };
+    const token = jwt.sign(jwtpayload, config.jwt_secret, {expiresIn: config.jwt_expires_in});
 
     delete user.password;
     return {token, user};
 }
 
-export const AuthService = {
+const authService = {
     createUserIntoDB,
     loginUserUsingDB,
 }
+export default authService;

@@ -1,7 +1,7 @@
 import type { Response } from "express";
-import type { TResponse } from "../types";
+import type { ApiResponse } from "../types";
 
-const sendResponse = <T>(res: Response, res_data : TResponse<T>) => {
+const sendResponse = <T>(res: Response, res_data : ApiResponse<T>) => {
     const {statusCode,success,message,data,error} = res_data;
     const errorHasEnumerableProps =
         error !== null &&
