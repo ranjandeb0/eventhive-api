@@ -71,7 +71,8 @@ const updateEventInDB = async (eventId: number, userId: number, payload: Partial
         date=COALESCE($4, date),
         location=COALESCE($5, location),
         total_seats=COALESCE($6, total_seats),
-        price= COALESCE($7, price)
+        price= COALESCE($7, price),
+        updated_at = NOW()
         WHERE id = $8 RETURNING *;
     `, [title, description, category, date, location, total_seats, price, eventId]);
 
