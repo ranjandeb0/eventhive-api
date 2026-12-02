@@ -43,10 +43,12 @@ const updateEvent = async (req: Request, res: Response) => {
         const result = await eventService.updateEventInDB(id,req.user!.id, req.body);
         return sendResponse(res, {statusCode: 200, success: true, message: "Event updated successfully", data: result});
     } catch (error : any) {
-        if(error?.cause?.statusCode)
-        return sendResponse(res, {statusCode: error.cause.statusCode, success: false, message: error.message, error: error})
+        if(error?.code === "23514" && error?.constraint === "valid_available_counts")
+            return sendResponse(res, {statusCode: 400, success: false, message: "The new total is lower than the tickets already sold", error: error})
+        else if(error?.cause?.statusCode)
+            return sendResponse(res, {statusCode: error.cause.statusCode, success: false, message: error.message, error: error})
         else
-        return sendResponse(res, {statusCode: 400, success: false, message: error?.message || "validation failure", error: error})
+            return sendResponse(res, {statusCode: 400, success: false, message: error?.message || "validation failure", error: error})
     }
 }
 
