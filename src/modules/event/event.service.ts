@@ -84,14 +84,15 @@ const updateEventInDB = async (eventId: number, userId: number, payload: Partial
 
 const deleteEventFromDB = async (eventId: number, userId: number) => {
     const organizerResult = await pool.query(`
-        SELECT organizer_id FROM events WHERE id = $1;
+        SELECT e.organizer_id, COUNT(b.id) FILTER (WHERE b.status ='confirmed') as confirmed_bookings FROM events e 
+        JOIN bookings b ON e.id = b.event_id WHERE e.id = $1 GROUP BY e.organizer_id;
     `, [eventId]);
-
     if(organizerResult.rowCount === 0)
         throw new Error("Event not found", {cause: {statusCode: 404}});
-
-    if(organizerResult.rows[0].organizer_id != userId)
+    else if(organizerResult.rows[0].organizer_id != userId)
         throw new Error("Only the owner can delete this event", {cause: {statusCode: 403}});
+    else if(organizerResult.rows[0].confirmed_bookings != 0)
+        throw new Error("This event has confirmed bookings", {cause: {statusCode: 400}});
 
     const result = await pool.query(`
         DELETE FROM events
