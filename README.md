@@ -6,7 +6,7 @@ EventHive is a RESTful backend API built with **Node.js**, **Express 5**, **Type
 
 ## 🔗 Project Links
 
-- **Live Deployment URL:** https://event-hive-6noub0f8t-rdev3.vercel.app/
+- **Live Deployment URL:** https://event-hive-rdev3.vercel.app/
 - **Interview / Demo Video:** https://drive.google.com/file/d/151JlNF2HtQ7qOiGruuDFh8IHg6b7hVh3/view?usp=sharing
 - **Repository:** https://github.com/ranjandeb0/eventhive
 
