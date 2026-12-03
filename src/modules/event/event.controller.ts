@@ -1,71 +1,94 @@
-import type { Request, Response } from "express";
+import type { NextFunction, Request, Response } from "express";
 import eventService from "./event.service";
-import sendResponse from '../../utils/sendResponse';
+import sendResponse from "../../utils/sendResponse";
+import { AppError } from "../../utils/AppError";
 
-const createEvent = async (req: Request, res: Response) => {
-    try {
-        const result = await eventService.createEventIntoDB(req.user!.id,req.body);
-        return sendResponse(res, {statusCode: 201, success: true, message: "Event created successfully", data: result});
-    } catch (error : any) {
-        return sendResponse(res, {statusCode: 400, success: false, message: error?.message || "validation failure", error: error})
+const parsePositiveId = (rawId: string | string[] | undefined): number => {
+    const idStr = Array.isArray(rawId) ? rawId[0] : rawId;
+    const id = Number(idStr);
+    if (!idStr || !Number.isInteger(id) || id <= 0) {
+        throw new AppError(400, "Id must be a positive integer");
     }
-}
-const getAllEvents = async (req: Request, res: Response) => {
+    return id;
+};
+
+const createEvent = async (req: Request, res: Response, next: NextFunction) => {
     try {
-        const searchString = req.query.search as string | undefined;
+        const result = await eventService.createEventIntoDB(req.user!.id, req.body);
+        return sendResponse(res, {
+            statusCode: 201,
+            success: true,
+            message: "Event created successfully",
+            data: result,
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+const getAllEvents = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+        const searchString = typeof req.query.search === "string" ? req.query.search : undefined;
         const result = await eventService.getAllEventsFromDB(searchString);
-        return sendResponse(res, {statusCode: 200, success: true, message: "Event retrieved successfully", data: result});
-    } catch (error : any) {
-        return sendResponse(res, {statusCode: 400, success: false, message: error?.message || "validation failure", error: error})
+        return sendResponse(res, {
+            statusCode: 200,
+            success: true,
+            message: "Events retrieved successfully",
+            data: result,
+        });
+    } catch (error) {
+        next(error);
     }
-}
+};
 
-const getSingleEventByID = async (req: Request, res: Response) => {
+const getSingleEventByID = async (req: Request, res: Response, next: NextFunction) => {
     try {
-        const id = Number(req.params.id);
-        if(!id) return sendResponse(res, {statusCode: 400, success: false, message: "Id must be a number"})
+        const id = parsePositiveId(req.params.id);
         const result = await eventService.getSingleEventByIdFromDB(id);
-        return sendResponse(res, {statusCode: 200, success: true, message: "Event retrieved successfully", data: result});
-    } catch (error : any) {
-        if(error?.cause?.statusCode === 404)
-        return sendResponse(res, {statusCode: 404, success: false, message: error.message, error: error})
-        else
-        return sendResponse(res, {statusCode: 400, success: false, message: error?.message || "validation failure", error: error})
+        return sendResponse(res, {
+            statusCode: 200,
+            success: true,
+            message: "Event retrieved successfully",
+            data: result,
+        });
+    } catch (error) {
+        next(error);
     }
-}
+};
 
-const updateEvent = async (req: Request, res: Response) => {
+const updateEvent = async (req: Request, res: Response, next: NextFunction) => {
     try {
-        const id = Number(req.params.id);
-        if (!req.body || Object.keys(req.body).length === 0) return sendResponse(res, {statusCode: 400, success: true, message: "Request body cannot be empty"});
-        else if(!id) return sendResponse(res, {statusCode: 400, success: false, message: "Id must be a number"})
+        const id = parsePositiveId(req.params.id);
+        if (!req.body || typeof req.body !== "object" || Object.keys(req.body).length === 0) {
+            throw new AppError(400, "Request body cannot be empty");
+        }
 
-        const result = await eventService.updateEventInDB(id,req.user!.id, req.body);
-        return sendResponse(res, {statusCode: 200, success: true, message: "Event updated successfully", data: result});
-    } catch (error : any) {
-        if(error?.code === "23514" && error?.constraint === "valid_available_counts")
-            return sendResponse(res, {statusCode: 400, success: false, message: "The new total is lower than the tickets already sold", error: error})
-        else if(error?.cause?.statusCode)
-            return sendResponse(res, {statusCode: error.cause.statusCode, success: false, message: error.message, error: error})
-        else
-            return sendResponse(res, {statusCode: 400, success: false, message: error?.message || "validation failure", error: error})
+        const result = await eventService.updateEventInDB(id, req.user!.id, req.body);
+        return sendResponse(res, {
+            statusCode: 200,
+            success: true,
+            message: "Event updated successfully",
+            data: result,
+        });
+    } catch (error) {
+        next(error);
     }
-}
+};
 
-const deleteEvent = async (req: Request, res: Response) => {
+const deleteEvent = async (req: Request, res: Response, next: NextFunction) => {
     try {
-        const id = Number(req.params.id);
-        if(!id) return sendResponse(res, {statusCode: 400, success: false, message: "Id must be a number"})
-
-        const result = await eventService.deleteEventFromDB(id,req.user!.id);
-        return sendResponse(res, {statusCode: 200, success: true, message: "Event deleted successfully", data: result});
-    } catch (error : any) {
-        if(error?.cause?.statusCode)
-        return sendResponse(res, {statusCode: error.cause.statusCode, success: false, message: error.message, error: error})
-        else
-        return sendResponse(res, {statusCode: 400, success: false, message: error?.message || "validation failure", error: error})
+        const id = parsePositiveId(req.params.id);
+        const result = await eventService.deleteEventFromDB(id, req.user!.id);
+        return sendResponse(res, {
+            statusCode: 200,
+            success: true,
+            message: "Event deleted successfully",
+            data: result,
+        });
+    } catch (error) {
+        next(error);
     }
-}
+};
 
 const eventController = {
     createEvent,
@@ -73,5 +96,5 @@ const eventController = {
     getSingleEventByID,
     updateEvent,
     deleteEvent,
-}
+};
 export default eventController;

@@ -1,18 +1,14 @@
 import type { Response } from "express";
 import type { ApiResponse } from "../types";
 
-const sendResponse = <T>(res: Response, res_data : ApiResponse<T>) => {
-    const {statusCode,success,message,data,error} = res_data;
-    const errorHasEnumerableProps =
-        error !== null &&
-        typeof error === 'object' &&
-        Object.keys(error).length > 0;
+const sendResponse = <T>(res: Response, res_data: ApiResponse<T>) => {
+    const { statusCode, success, message, data, errors } = res_data;
 
     res.status(statusCode).json({
         success,
         message,
-        data,
-        ...(errorHasEnumerableProps && { error })
-    })
-}
+        ...(data !== undefined && { data }),
+        ...(errors && errors.length > 0 && { errors }),
+    });
+};
 export default sendResponse;

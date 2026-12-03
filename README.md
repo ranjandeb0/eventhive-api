@@ -65,6 +65,7 @@ EventHive/
 │   │   ├── express.d.ts           # Express Request.user augmentation
 │   │   └── index.ts               # Shared ApiResponse, Role, USER_ROLE, JWTPayload types
 │   ├── utils/
+│   │   ├── AppError.ts            # Custom operational error class
 │   │   └── sendResponse.ts        # Standardized JSON response helper
 │   ├── app.ts                     # Express app, middleware & route mounting
 │   └── server.ts                  # Database init & HTTP server startup
@@ -154,7 +155,7 @@ http://localhost:5000
 | Table | Key Columns & Constraints |
 | :--- | :--- |
 | `users` | `id` (PK), `name`, `email` (UNIQUE), `password` (hashed), `role`, `created_at`, `updated_at` |
-| `events` | `id` (PK), `title`, `description`, `category`, `date`, `location`, `total_seats` (`> 0`), `available_seats` (`0 <= available_seats <= total_seats`), `price` (`DECIMAL(10,2)`), `organizer_id` (FK -> `users.id` ON DELETE CASCADE), `created_at`, `updated_at` |
+| `events` | `id` (PK), `title`, `description`, `category`, `date`, `location`, `total_seats` (`> 0`), `available_seats` (`0 <= available_seats <= total_seats`), `price` (`DECIMAL(10,2) >= 0`), `organizer_id` (FK -> `users.id` ON DELETE CASCADE), `created_at`, `updated_at` |
 | `bookings` | `id` (PK), `event_id` (FK -> `events.id` ON DELETE CASCADE), `attendee_id` (FK -> `users.id` ON DELETE CASCADE), `tickets_booked` (`> 0`), `total_price` (`DECIMAL(12,2)`), `status` (`confirmed` \| `cancelled`, default `confirmed`), `created_at`, `updated_at` |
 
 ---
@@ -187,7 +188,7 @@ All endpoints return JSON in the following format:
 }
 ```
 
-When an error with enumerable properties occurs, an `error` object may also be included. Unhandled errors are routed through the global error handler (`sendResponse`) and return HTTP `500` with `{ "success": false, "message": "..." }` (plus `error` when enumerable properties are present).
+When validation or operational errors occur, the centralized error handler (`AppError`) returns `{ "success": false, "message": "..." }` with an optional `errors` array (never exposing stack traces or raw SQL errors).
 
 ---
 
@@ -201,7 +202,7 @@ When an error with enumerable properties occurs, an `error` object may also be i
 | `POST` | `/api/v1/events` | Organizer | Create a new event |
 | `GET` | `/api/v1/events` | Public | List all events (supports `?search=`) |
 | `GET` | `/api/v1/events/:id` | Public | Get single event with organizer details |
-| `PUT` | `/api/v1/events/:id` | Organizer (Owner) | Update an existing event |
+| `PATCH` | `/api/v1/events/:id` | Organizer (Owner) | Update an existing event |
 | `DELETE` | `/api/v1/events/:id` | Organizer (Owner) | Delete an event (if no confirmed bookings) |
 | `POST` | `/api/v1/bookings` | Attendee / Organizer | Book tickets for an event |
 | `GET` | `/api/v1/bookings` | Attendee / Organizer | Get authenticated user's bookings |
@@ -294,7 +295,7 @@ Authenticates a user and returns a signed JWT along with basic user info.
 }
 ```
 
-- **Success Response (`201 Created`):**
+- **Success Response (`200 OK`):**
 
 ```json
 {
@@ -398,7 +399,7 @@ Example: `GET /api/v1/events?search=typescript`
 ```json
 {
   "success": true,
-  "message": "Event retrieved successfully",
+  "message": "Events retrieved successfully",
   "data": [
     {
       "id": 1,
@@ -461,11 +462,11 @@ Retrieves a single event by its ID along with embedded organizer details.
 
 ---
 
-#### `PUT /api/v1/events/:id`
+#### `PATCH /api/v1/events/:id`
 
-Updates an existing event. Only the organizer who created the event can update it. Supports partial updates using `COALESCE`.
+Updates an existing event. Only the organizer who created the event can update it. Dynamically updates only the provided fields.
 
-If `total_seats` is updated, `available_seats` is automatically adjusted by the seat difference (`available_seats + new_total_seats - old_total_seats`). Attempting to reduce `total_seats` below the number of tickets already sold violates the `valid_available_counts` constraint and is rejected with `400 Bad Request`.
+If `total_seats` is updated, `available_seats` is automatically recalculated as `new_total_seats - sold` (where `sold` is the sum of `tickets_booked` for confirmed bookings). Attempting to reduce `total_seats` below the number of tickets already sold is rejected with `400 Bad Request`.
 
 - **Access:** Protected (`organizer` only, event owner)
 - **Headers:** `Authorization: Bearer <token>`
@@ -639,7 +640,7 @@ Cancels an existing booking owned by the authenticated user inside a database tr
   - Event date must not have already passed (`400`).
   - Caller must own the booking (`403`).
   - Booking must not already be cancelled (`409`).
-- **Success Response (`201 Created`):**
+- **Success Response (`200 OK`):**
 
 ```json
 {
@@ -664,3 +665,4 @@ Cancels an existing booking owned by the authenticated user inside a database tr
   - `403 Forbidden`: `"Booking belongs to another user"`.
   - `404 Not Found`: `"Booking not found"`.
   - `409 Conflict`: `"Booking already cancelled"`.
+  
